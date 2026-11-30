@@ -1,14 +1,16 @@
 import json
+import secrets
 import threading
 import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from PySide6.QtCore import QThread, Signal
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QApplication, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
-    QMessageBox, QPushButton, QPlainTextEdit, QVBoxLayout, QWidget
+    QMessageBox, QPushButton, QPlainTextEdit, QVBoxLayout, QWidget,
+    QInputDialog
 )
 
 CLIENT_ID = "PASTE_YOUR_TWITCH_CLIENT_ID_HERE"
@@ -20,14 +22,13 @@ class CallbackHandler(BaseHTTPRequestHandler):
     result = None
 
     def do_GET(self):
-        parsed = urllib.parse.urlparse(self.path)
-        params = urllib.parse.parse_qs(parsed.query)
+        params = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         CallbackHandler.result = {
             "code": params.get("code", [None])[0],
             "state": params.get("state", [None])[0],
             "error": params.get("error", [None])[0],
         }
-        body = b"Authorization response received. You can close this tab and return to Twitch Manager."
+        body = b"Authorization response received. Return to Twitch Manager."
         self.send_response(200 if CallbackHandler.result["code"] else 400)
         self.send_header("Content-Type", "text/plain; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -39,12 +40,16 @@ class CallbackHandler(BaseHTTPRequestHandler):
 
 
 class TwitchManager(QMainWindow):
+    oauth_result = Signal(object)
+
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Twitch Manager — account check")
+        self.setWindowTitle("Twitch Manager")
         self.resize(760, 500)
         self.access_token = None
         self.oauth_state = None
+        self.client_secret = None
+        self.oauth_result.connect(self.finish_oauth)
 
         root = QWidget()
         self.setCentralWidget(root)
@@ -79,22 +84,30 @@ class TwitchManager(QMainWindow):
         self.log = QPlainTextEdit()
         self.log.setReadOnly(True)
         layout.addWidget(self.log)
+        self.log_line("Ready. Twitch password is never requested or stored.")
 
-        self.log_line("Ready. Sign in using Twitch OAuth; your password is never requested or stored.")
-
-    def log_line(self, text):
-        self.log.appendPlainText(text)
+    def log_line(self, message):
+        self.log.appendPlainText(message)
 
     def start_oauth(self):
         if CLIENT_ID.startswith("PASTE_"):
             QMessageBox.warning(
-                self, "Twitch Client ID required",
-                "Create a Twitch application at dev.twitch.tv/console/apps, set OAuth Redirect URL to "
-                + REDIRECT_URI + ", then paste its Client ID into CLIENT_ID at the top of app.py."
+                self, "Client ID required",
+                "Create an app at dev.twitch.tv/console/apps. Set OAuth Redirect URL to "
+                + REDIRECT_URI + ", then paste its Client ID into CLIENT_ID in app.py."
             )
             return
-        self.oauth_state = __import__("secrets").token_urlsafe(24)
+
+        secret, accepted = QInputDialog.getText(
+            self, "Twitch Client Secret",
+            "Enter your Twitch Client Secret (kept in memory only):"
+        )
+        if not accepted or not secret.strip():
+            return
+        self.client_secret = secret.strip()
+        self.oauth_state = secrets.token_urlsafe(24)
         CallbackHandler.result = None
+
         try:
             self.server = HTTPServer(("127.0.0.1", 8765), CallbackHandler)
             self.server.timeout = 120
@@ -109,17 +122,15 @@ class TwitchManager(QMainWindow):
             "scope": SCOPES,
             "state": self.oauth_state,
         }
-        url = "https://id.twitch.tv/oauth2/authorize?" + urllib.parse.urlencode(params)
-        self.log_line("Opening Twitch authorization page…")
-        webbrowser.open(url)
+        webbrowser.open("https://id.twitch.tv/oauth2/authorize?" + urllib.parse.urlencode(params))
+        self.log_line("Waiting for Twitch authorization in your browser…")
         threading.Thread(target=self.wait_for_callback, daemon=True).start()
 
     def wait_for_callback(self):
         self.server.handle_request()
         result = CallbackHandler.result
         self.server.server_close()
-        from PySide6.QtCore import QTimer
-        QTimer.singleShot(0, lambda: self.finish_oauth(result))
+        self.oauth_result.emit(result)
 
     def finish_oauth(self, result):
         if not result or result.get("state") != self.oauth_state:
@@ -128,16 +139,16 @@ class TwitchManager(QMainWindow):
         if result.get("error") or not result.get("code"):
             self.log_line("Twitch authorization was not completed.")
             return
-        data = urllib.parse.urlencode({
+        body = urllib.parse.urlencode({
             "client_id": CLIENT_ID,
-            "client_secret": self.client_secret(),
+            "client_secret": self.client_secret,
             "code": result["code"],
             "grant_type": "authorization_code",
             "redirect_uri": REDIRECT_URI,
         }).encode()
         try:
             req = urllib.request.Request(
-                "https://id.twitch.tv/oauth2/token", data=data,
+                "https://id.twitch.tv/oauth2/token", data=body,
                 headers={"Content-Type": "application/x-www-form-urlencoded"}
             )
             with urllib.request.urlopen(req, timeout=15) as response:
@@ -146,9 +157,6 @@ class TwitchManager(QMainWindow):
             self.check_auth()
         except Exception as exc:
             self.log_line("Token exchange failed: " + str(exc))
-
-    def client_secret(self):
-        return "PASTE_YOUR_TWITCH_CLIENT_SECRET_HERE"
 
     def check_auth(self):
         if not self.access_token:
@@ -161,9 +169,10 @@ class TwitchManager(QMainWindow):
             )
             with urllib.request.urlopen(req, timeout=15) as response:
                 data = json.loads(response.read().decode())
-            self.account_label.setText("Authorized: " + data.get("login", "unknown"))
+            login = data.get("login", "unknown")
+            self.account_label.setText("Authorized: @" + login)
             self.check_button.setEnabled(True)
-            self.log_line("Authorization valid for @" + data.get("login", "unknown"))
+            self.log_line("Authorization valid for @" + login)
         except Exception as exc:
             self.account_label.setText("Authorization check failed")
             self.log_line("Authorization check failed: " + str(exc))
@@ -171,14 +180,15 @@ class TwitchManager(QMainWindow):
     def open_stream(self):
         url = self.url_input.text().strip()
         parsed = urllib.parse.urlparse(url)
-        if parsed.scheme not in ("http", "https") or parsed.netloc.lower() not in ("twitch.tv", "www.twitch.tv", "m.twitch.tv"):
+        allowed_hosts = ("twitch.tv", "www.twitch.tv", "m.twitch.tv")
+        if parsed.scheme not in ("http", "https") or parsed.netloc.lower() not in allowed_hosts:
             QMessageBox.warning(self, "Invalid URL", "Enter a Twitch channel URL, e.g. https://www.twitch.tv/channel")
             return
         if not parsed.path.strip("/"):
             QMessageBox.warning(self, "Invalid URL", "The URL must include a channel name.")
             return
         webbrowser.open(url)
-        self.log_line("Opened stream in your normal browser. This app does not automate viewing or change viewer counts.")
+        self.log_line("Opened the channel in your normal browser. No automated viewing or viewer-count manipulation.")
 
 
 if __name__ == "__main__":
