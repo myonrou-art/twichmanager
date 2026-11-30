@@ -1,4 +1,4 @@
-name: Build Windows EXE
+name: Build Twitch MultiView for Windows
 
 on:
   workflow_dispatch:
@@ -20,10 +20,10 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
       - name: Build executable
-        run: pyinstaller --noconfirm --onefile --windowed --name TwitchManager app.py
+        run: pyinstaller --noconfirm --onefile --windowed --name TwitchMultiView --collect-all PySide6.QtWebEngineCore --collect-all PySide6.QtWebEngineWidgets app.py
       - name: Upload executable
         uses: actions/upload-artifact@v4
         with:
-          name: TwitchManager-Windows
-          path: dist/TwitchManager.exe
+          name: TwitchMultiView-Windows
+          path: dist/TwitchMultiView.exe
           if-no-files-found: error
