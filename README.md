@@ -15,8 +15,7 @@ It does not automate playback, launch multiple viewers, or manipulate Twitch vie
 1. Open https://dev.twitch.tv/console/apps and create an application.
 2. Set OAuth Redirect URL to `http://localhost:8765/callback`.
 3. Copy the Client ID and Client Secret; keep the secret private.
-4. Replace `PASTE_YOUR_TWITCH_CLIENT_ID_HERE` in `app.py` with your Client ID.
-5. Start the app and click **Sign in with Twitch**. It will ask for the Client Secret and keep it in memory only.
+4. Start the app and click **Sign in with Twitch**. Enter the Client ID and Client Secret when prompted; they are kept in memory only.
 
 Do not publish your Client Secret or commit it to this repository.
 
