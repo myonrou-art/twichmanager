@@ -1,23 +1,21 @@
-# Twitch Manager
+# Twitch MultiView
 
-A small Windows desktop utility for signing in to **one Twitch account**, checking its OAuth authorization, and opening a Twitch channel in your normal browser.
+Windows desktop app for watching up to eight Twitch channels in a 4 × 2 grid.
 
-It does not automate playback, launch multiple viewers, or manipulate Twitch viewer counts.
+## Features
+
+- Eight independent Twitch player embeds in one window.
+- Each tile has its own persistent browser profile and cookie store. Use its **Login / switch account** button to sign into a different Twitch account for that tile.
+- Open a channel by name or Twitch URL.
+- Per-tile mute and pause/play controls.
+- Streams start muted to reduce unwanted audio; use the player settings in each tile to select a lower quality when available.
+
+The app embeds Twitch's official player and does not automate views, generate artificial viewers, or manipulate viewer counts. Watching eight active videos still requires decoding and network bandwidth; lower the quality or pause tiles to reduce resource use.
 
 ## Requirements
 
-- Windows 10/11
-- Python 3.10+
-- A Twitch developer application
-
-## Configure Twitch OAuth
-
-1. Open https://dev.twitch.tv/console/apps and create an application.
-2. Set OAuth Redirect URL to `http://localhost:8765/callback`.
-3. Copy the Client ID and Client Secret; keep the secret private.
-4. Start the app and click **Sign in with Twitch**. Enter the Client ID and Client Secret when prompted; they are kept in memory only.
-
-Do not publish your Client Secret or commit it to this repository.
+- Windows 10/11 (64-bit)
+- Python 3.10+ for running from source
 
 ## Run locally
 
@@ -28,26 +26,17 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Sign in in your browser, approve the requested permission, then use **Check authorization**. Paste a Twitch channel URL and choose **Open stream in browser**.
+## Build
 
-## Build a Windows executable
-
-On Windows, run:
+On Windows:
 
 ```powershell
 pip install pyinstaller
-pyinstaller --noconfirm --onefile --windowed --name TwitchManager app.py
+pyinstaller --noconfirm --onefile --windowed --name TwitchMultiView --collect-all PySide6.QtWebEngineCore --collect-all PySide6.QtWebEngineWidgets app.py
 ```
 
-The executable will be in `dist\TwitchManager.exe`.
+The executable is created at `dist\TwitchMultiView.exe`. The GitHub Actions workflow also builds a Windows executable artifact on each push to `main`.
 
-You can also use the **Build Windows EXE** workflow in the GitHub Actions tab. Download the `TwitchManager-Windows` artifact after the workflow finishes.
+## Profiles and privacy
 
-## Security and scope
-
-The app never asks for your Twitch account password. The OAuth access token is kept in memory only and is cleared when the app closes. The Client Secret is requested at sign-in and is not saved by the app. This starter desktop flow is intended for local testing; do not distribute a desktop build with embedded developer credentials.
-
-The app only validates the signed-in account and opens the supplied channel in the normal browser. It does not automate viewing or change Twitch viewer counts.
-
-
-Build workflow trigger refresh: 2026-11-30.
+Twitch cookies are stored separately for each tile in the operating system's application-data directory. Signing into a tile affects only that tile's browser profile. Do not share the Windows user profile with people you do not trust, because it contains your active web sessions.
