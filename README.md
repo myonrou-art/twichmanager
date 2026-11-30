@@ -49,3 +49,6 @@ You can also use the **Build Windows EXE** workflow in the GitHub Actions tab. D
 The app never asks for your Twitch account password. The OAuth access token is kept in memory only and is cleared when the app closes. The Client Secret is requested at sign-in and is not saved by the app. This starter desktop flow is intended for local testing; do not distribute a desktop build with embedded developer credentials.
 
 The app only validates the signed-in account and opens the supplied channel in the normal browser. It does not automate viewing or change Twitch viewer counts.
+
+
+Build workflow trigger refresh: 2026-11-30.
