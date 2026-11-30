@@ -2,7 +2,7 @@
 
 A small Windows desktop utility for signing in to **one Twitch account**, checking its OAuth authorization, and opening a Twitch channel in your normal browser.
 
-This app does not automate playback, launch multiple viewers, or manipulate Twitch viewer counts.
+It does not automate playback, launch multiple viewers, or manipulate Twitch viewer counts.
 
 ## Requirements
 
@@ -13,14 +13,14 @@ This app does not automate playback, launch multiple viewers, or manipulate Twit
 ## Configure Twitch OAuth
 
 1. Open https://dev.twitch.tv/console/apps and create an application.
-2. Set the OAuth Redirect URL to `http://localhost:8765/callback`.
-3. Choose the appropriate application category (typically Website Integration).
-4. Copy the Client ID and Client Secret.
-5. In `app.py`, replace `PASTE_YOUR_TWITCH_CLIENT_ID_HERE` and `PASTE_YOUR_TWITCH_CLIENT_SECRET_HERE`.
+2. Set OAuth Redirect URL to `http://localhost:8765/callback`.
+3. Copy the Client ID and Client Secret; keep the secret private.
+4. Replace `PASTE_YOUR_TWITCH_CLIENT_ID_HERE` in `app.py` with your Client ID.
+5. Start the app and click **Sign in with Twitch**. It will ask for the Client Secret and keep it in memory only.
 
-Keep the Client Secret private. Do not publish a configured copy of `app.py` or commit your secret to a public repository. For a public release, use a backend OAuth flow instead of embedding a client secret in a desktop app.
+Do not publish your Client Secret or commit it to this repository.
 
-## Run
+## Run locally
 
 ```powershell
 py -m venv .venv
@@ -29,9 +29,11 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Click **Sign in with Twitch**, approve access in the browser, then click **Check authorization**. Paste a channel URL and choose **Open stream in browser**.
+Sign in in your browser, approve the requested permission, then use **Check authorization**. Paste a Twitch channel URL and choose **Open stream in browser**.
 
 ## Build a Windows executable
+
+On Windows, run:
 
 ```powershell
 pip install pyinstaller
@@ -40,6 +42,10 @@ pyinstaller --noconfirm --onefile --windowed --name TwitchManager app.py
 
 The executable will be in `dist\TwitchManager.exe`.
 
-## Security note
+You can also use the **Build Windows EXE** workflow in the GitHub Actions tab. Download the `TwitchManager-Windows` artifact after the workflow finishes.
 
-This starter app keeps the access token in memory only and does not ask for your Twitch password. Close the app to clear the token. Use a private developer app and never share your client secret.
+## Security and scope
+
+The app never asks for your Twitch account password. The OAuth access token is kept in memory only and is cleared when the app closes. The Client Secret is requested at sign-in and is not saved by the app. This starter desktop flow is intended for local testing; do not distribute a desktop build with embedded developer credentials.
+
+The app only validates the signed-in account and opens the supplied channel in the normal browser. It does not automate viewing or change Twitch viewer counts.
