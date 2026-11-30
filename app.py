@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
     QInputDialog
 )
 
-CLIENT_ID = "PASTE_YOUR_TWITCH_CLIENT_ID_HERE"
+CLIENT_ID = ""
 REDIRECT_URI = "http://localhost:8765/callback"
 SCOPES = "user:read:email"
 
@@ -90,7 +90,7 @@ class TwitchManager(QMainWindow):
         self.log.appendPlainText(message)
 
     def start_oauth(self):
-        if CLIENT_ID.startswith("PASTE_"):
+        if not CLIENT_ID and not hasattr(self, "client_id"):
             QMessageBox.warning(
                 self, "Client ID required",
                 "Create an app at dev.twitch.tv/console/apps. Set OAuth Redirect URL to "
@@ -98,6 +98,12 @@ class TwitchManager(QMainWindow):
             )
             return
 
+        client_id, accepted = QInputDialog.getText(
+            self, "Twitch Client ID", "Enter your Twitch Client ID:"
+        )
+        if not accepted or not client_id.strip():
+            return
+        self.client_id = client_id.strip()
         secret, accepted = QInputDialog.getText(
             self, "Twitch Client Secret",
             "Enter your Twitch Client Secret (kept in memory only):"
@@ -116,7 +122,7 @@ class TwitchManager(QMainWindow):
             return
 
         params = {
-            "client_id": CLIENT_ID,
+            "client_id": self.client_id,
             "redirect_uri": REDIRECT_URI,
             "response_type": "code",
             "scope": SCOPES,
